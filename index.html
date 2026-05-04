@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Snip — URL Shortener</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@600;700&family=Inter:wght@300;400;500&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #f5f3ee;
+    --bg2: #eceae4;
+    --card: #ffffff;
+    --text: #1a1a18;
+    --muted: #6b6b66;
+    --soft: #9c9c96;
+    --accent: #2d6a4f;
+    --accent2: #40916c;
+    --accent-light: #d8f3dc;
+    --border: #e0ddd6;
+    --red: #c0392b;
+    --red-light: #fdecea;
+    --mono: 'JetBrains Mono', monospace;
+    --sans: 'Inter', sans-serif;
+    --display: 'Syne', sans-serif;
+  }
+
+  body {
+    font-family: var(--sans);
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+  }
+
+  /* NAV */
+  nav {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 1.1rem 2.5rem;
+    background: rgba(245,243,238,0.9);
+    backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--border);
+    position: sticky; top: 0; z-index: 10;
+  }
+  .nav-brand { font-family: var(--display); font-size: 1.3rem; font-weight: 700; color: var(--accent); }
+  .nav-sub { font-family: var(--mono); font-size: 11px; color: var(--soft); }
+
+  /* HERO */
+  .hero {
+    text-align: center;
+    padding: 4rem 2rem 2rem;
+  }
+  .hero h1 {
+    font-family: var(--display);
+    font-size: clamp(2.2rem, 6vw, 3.8rem);
+    font-weight: 700;
+    letter-spacing: -.03em;
+    margin-bottom: .7rem;
+  }
+  .hero h1 span { color: var(--accent); }
+  .hero p { font-size: 15px; color: var(--muted); max-width: 400px; margin: 0 auto 2.5rem; }
+
+  /* SHORTEN BOX */
+  .shorten-box {
+    max-width: 620px;
+    margin: 0 auto 1rem;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 1.8rem;
+  }
+  .input-row {
+    display: flex; gap: 10px;
+  }
+  .url-input {
+    flex: 1;
+    padding: 11px 16px;
+    font-size: 14px;
+    font-family: var(--sans);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--bg);
+    color: var(--text);
+    outline: none;
+    transition: border-color .2s;
+  }
+  .url-input:focus { border-color: var(--accent); }
+  .url-input::placeholder { color: var(--soft); }
+  .shorten-btn {
+    padding: 11px 22px;
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    border-radius: 8px;
+    font-family: var(--mono);
+    font-size: 13px;
+    cursor: pointer;
+    transition: background .2s;
+    white-space: nowrap;
+  }
+  .shorten-btn:hover { background: #235c42; }
+  .shorten-btn:disabled { opacity: .6; cursor: not-allowed; }
+
+  .error-msg {
+    margin-top: .8rem;
+    font-size: 13px;
+    color: var(--red);
+    display: none;
+  }
+
+  /* RESULT */
+  .result-box {
+    max-width: 620px;
+    margin: 0 auto 2.5rem;
+    background: var(--accent-light);
+    border: 1px solid rgba(45,106,79,.25);
+    border-radius: 12px;
+    padding: 1.2rem 1.5rem;
+    display: none;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    flex-wrap: wrap;
+  }
+  .result-box.show { display: flex; }
+  .result-short {
+    font-family: var(--mono);
+    font-size: 15px;
+    font-weight: 500;
+    color: var(--accent);
+    text-decoration: none;
+  }
+  .result-short:hover { text-decoration: underline; }
+  .copy-btn {
+    padding: 7px 16px;
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    border-radius: 6px;
+    font-family: var(--mono);
+    font-size: 12px;
+    cursor: pointer;
+    transition: background .2s;
+  }
+  .copy-btn:hover { background: #235c42; }
+
+  /* TABLE */
+  .table-section {
+    max-width: 860px;
+    margin: 0 auto;
+    padding: 0 2rem 4rem;
+  }
+  .table-header {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 1.2rem;
+  }
+  .table-title {
+    font-family: var(--display);
+    font-size: 1.2rem;
+    font-weight: 700;
+    letter-spacing: -.01em;
+  }
+  .refresh-btn {
+    font-family: var(--mono); font-size: 11px;
+    color: var(--accent); background: none; border: 1px solid rgba(45,106,79,.3);
+    padding: 5px 12px; border-radius: 100px; cursor: pointer;
+    transition: background .2s;
+  }
+  .refresh-btn:hover { background: var(--accent-light); }
+
+  .urls-table {
+    width: 100%;
+    border-collapse: collapse;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+    font-size: 13.5px;
+  }
+  .urls-table thead tr {
+    background: var(--bg2);
+    border-bottom: 1px solid var(--border);
+  }
+  .urls-table th {
+    padding: 11px 16px;
+    text-align: left;
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--soft);
+    letter-spacing: .06em;
+    font-weight: 400;
+  }
+  .urls-table td {
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--border);
+    color: var(--text);
+    vertical-align: middle;
+  }
+  .urls-table tr:last-child td { border-bottom: none; }
+  .urls-table tr:hover td { background: var(--bg); }
+
+  .original-cell {
+    max-width: 260px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--muted);
+    font-size: 13px;
+  }
+  .short-link {
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--accent);
+    text-decoration: none;
+  }
+  .short-link:hover { text-decoration: underline; }
+  .clicks-badge {
+    display: inline-block;
+    background: var(--accent-light);
+    color: var(--accent);
+    font-family: var(--mono);
+    font-size: 11px;
+    padding: 2px 9px;
+    border-radius: 100px;
+  }
+  .delete-btn {
+    background: none; border: none; cursor: pointer;
+    color: var(--soft); font-size: 16px; padding: 2px 6px;
+    border-radius: 5px; transition: color .2s, background .2s;
+  }
+  .delete-btn:hover { color: var(--red); background: var(--red-light); }
+
+  .empty-state {
+    text-align: center;
+    padding: 3rem;
+    color: var(--soft);
+    font-size: 14px;
+  }
+
+  @media (max-width: 600px) {
+    nav { padding: 1rem 1.2rem; }
+    .hero { padding: 3rem 1.2rem 1.5rem; }
+    .shorten-box { margin: 0 1.2rem 1rem; padding: 1.3rem; }
+    .input-row { flex-direction: column; }
+    .result-box { margin: 0 1.2rem 2rem; }
+    .table-section { padding: 0 1.2rem 3rem; }
+    .urls-table th:nth-child(1),
+    .urls-table td:nth-child(1) { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<nav>
+  <span class="nav-brand">snip.</span>
+  <span class="nav-sub">url shortener</span>
+</nav>
+
+<div class="hero">
+  <h1>Shorten any <span>URL</span><br>in one click.</h1>
+  <p>Paste a long link, get a short one. Track how many times it's been clicked.</p>
+</div>
+
+<div class="shorten-box">
+  <div class="input-row">
+    <input class="url-input" id="urlInput" type="text" placeholder="https://example.com/very/long/url/here" />
+    <button class="shorten-btn" id="shortenBtn" onclick="shortenUrl()">Shorten ↗</button>
+  </div>
+  <p class="error-msg" id="errorMsg"></p>
+</div>
+
+<div class="result-box" id="resultBox">
+  <div>
+    <div style="font-size:11px;color:var(--accent);font-family:var(--mono);margin-bottom:4px">your short link</div>
+    <a class="result-short" id="resultLink" href="#" target="_blank"></a>
+  </div>
+  <button class="copy-btn" onclick="copyLink()">Copy</button>
+</div>
+
+<div class="table-section">
+  <div class="table-header">
+    <span class="table-title">All links</span>
+    <button class="refresh-btn" onclick="loadUrls()">↻ refresh</button>
+  </div>
+  <table class="urls-table">
+    <thead>
+      <tr>
+        <th>original url</th>
+        <th>short link</th>
+        <th>clicks</th>
+        <th>created</th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody id="urlsBody">
+      <tr><td colspan="5" class="empty-state">Loading...</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<script>
+  let currentShortUrl = '';
+
+  async function shortenUrl() {
+    const input = document.getElementById('urlInput');
+    const btn = document.getElementById('shortenBtn');
+    const errorMsg = document.getElementById('errorMsg');
+    const resultBox = document.getElementById('resultBox');
+    const resultLink = document.getElementById('resultLink');
+
+    const url = input.value.trim();
+    errorMsg.style.display = 'none';
+    resultBox.classList.remove('show');
+
+    if (!url) {
+      showError('Please enter a URL.');
+      return;
+    }
+
+    btn.disabled = true;
+    btn.textContent = 'Shortening...';
+
+    try {
+      const res = await fetch('/shorten', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url })
+      });
+      const data = await res.json();
+
+      if (!res.ok) {
+        showError(data.error || 'Something went wrong.');
+        return;
+      }
+
+      currentShortUrl = data.shortUrl;
+      resultLink.href = data.shortUrl;
+      resultLink.textContent = data.shortUrl;
+      resultBox.classList.add('show');
+      input.value = '';
+      loadUrls();
+
+    } catch (err) {
+      showError('Could not connect to server.');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Shorten ↗';
+    }
+  }
+
+  function showError(msg) {
+    const el = document.getElementById('errorMsg');
+    el.textContent = msg;
+    el.style.display = 'block';
+  }
+
+  function copyLink() {
+    navigator.clipboard.writeText(currentShortUrl).then(() => {
+      const btn = document.querySelector('.copy-btn');
+      btn.textContent = 'Copied!';
+      setTimeout(() => btn.textContent = 'Copy', 2000);
+    });
+  }
+
+  async function loadUrls() {
+    const tbody = document.getElementById('urlsBody');
+    try {
+      const res = await fetch('/urls');
+      const urls = await res.json();
+
+      if (urls.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="5" class="empty-state">No links yet. Shorten your first URL above!</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = urls.map(u => `
+        <tr>
+          <td class="original-cell" title="${u.original}">${u.original}</td>
+          <td><a class="short-link" href="/${u.short_code}" target="_blank">/${u.short_code}</a></td>
+          <td><span class="clicks-badge">${u.clicks} clicks</span></td>
+          <td style="color:var(--soft);font-size:12px">${formatDate(u.created_at)}</td>
+          <td><button class="delete-btn" onclick="deleteUrl(${u.id})" title="Delete">✕</button></td>
+        </tr>
+      `).join('');
+
+    } catch {
+      tbody.innerHTML = '<tr><td colspan="5" class="empty-state">Could not load URLs.</td></tr>';
+    }
+  }
+
+  async function deleteUrl(id) {
+    if (!confirm('Delete this link?')) return;
+    await fetch(`/urls/${id}`, { method: 'DELETE' });
+    loadUrls();
+  }
+
+  function formatDate(dateStr) {
+    const d = new Date(dateStr);
+    return d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+  }
+
+  // Allow Enter key to shorten
+  document.getElementById('urlInput').addEventListener('keydown', e => {
+    if (e.key === 'Enter') shortenUrl();
+  });
+
+  // Load on page load
+  loadUrls();
+</script>
+
+</body>
+</html>
